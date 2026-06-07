@@ -25,6 +25,7 @@ import android.text.format.DateUtils
 import android.text.format.DateUtils.FORMAT_ABBREV_ALL
 import android.widget.DatePicker
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.BottomSheetScaffoldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,6 +68,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -98,7 +101,7 @@ fun AddLogScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-    val internalPhotoPickerState: SheetState = rememberModalBottomSheetState()
+    val internalPhotoPickerState: BottomSheetScaffoldState = rememberBottomSheetScaffoldState()
 
     fun canAddPhoto(callback: () -> Unit) {
         if (viewModel.canAddPhoto()) {
@@ -112,6 +115,54 @@ fun AddLogScreen(
     // endregion
 
     // TODO: Step 1. Register ActivityResult to request Camera permission
+    val requestCameraPermission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                viewModel.onPermissionChange(CAMERA, isGranted)
+                canAddPhoto {
+                    navController.navigate(Screens.Camera.route)
+                }
+            }
+            else {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Camera currently disabled due to denied permission.")
+                }
+            }
+        }
+
+    var showExplanationDialogForCameraPermission by remember { mutableStateOf(false) }
+    if (showExplanationDialogForCameraPermission) {
+        CameraExplanationDialog(
+            onConfirm = {
+                requestCameraPermission.launch(CAMERA)
+                showExplanationDialogForCameraPermission = false
+            },
+            onDismiss = { showExplanationDialogForCameraPermission = false },
+        )
+    }
+
+    val requestLocationPermissions =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                viewModel.onPermissionChange(ACCESS_COARSE_LOCATION, isGranted)
+                viewModel.fetchLocation()
+            } else {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Location currently disabled due to denied permission.")
+                }
+            }
+        }
+
+    var showExplanationDialogForLocationPermission by remember { mutableStateOf(false) }
+    if (showExplanationDialogForLocationPermission) {
+        LocationExplanationDialog(
+            onConfirm = {
+                requestLocationPermissions.launch(ACCESS_COARSE_LOCATION)
+                showExplanationDialogForLocationPermission = false
+            },
+            onDismiss = { showExplanationDialogForLocationPermission = false }
+        )
+    }
 
     // TODO: Step 3. Add explanation dialog for Camera permission
 
@@ -155,14 +206,15 @@ fun AddLogScreen(
 
     // region UI - Bottom Sheet
     BottomSheetScaffold (
-        //sheetState = internalPhotoPickerState,
+        scaffoldState = internalPhotoPickerState,
         sheetContent = {
             PhotoPicker(
                 modifier = Modifier.fillMaxSize(),
                 entries = state.localPickerPhotos,
                 onSelect = { uri ->
                     coroutineScope.launch {
-                        internalPhotoPickerState.hide()
+                        internalPhotoPickerState.bottomSheetState
+                            .hide()
                         viewModel.onLocalPhotoPickerSelect(uri)
                     }
                 }
@@ -233,7 +285,14 @@ fun AddLogScreen(
                     trailingContent = {
                         // TODO: Step 7. Check, request, and explain Location permissions
                         LocationPicker(state.place) {
-                            viewModel.fetchLocation()
+                            when {
+                                state.hasLocationAccess -> viewModel.fetchLocation()
+                                ActivityCompat.shouldShowRequestPermissionRationale(
+                                    context as Activity,
+                                    ACCESS_COARSE_LOCATION) ->
+                                    showExplanationDialogForLocationPermission = true
+                                else -> requestLocationPermissions.launch(ACCESS_COARSE_LOCATION)
+                            }
                         }
                         // TODO: Step 9. Change location request to only request COARSE location.
                     }
@@ -253,7 +312,11 @@ fun AddLogScreen(
                                     coroutineScope.launch {
                                         // TODO: Step 12. Replace the line below showing our internal
                                         //  photo picking UI and launch the Android Photo Picker instead
-                                        internalPhotoPickerState.show()
+                                        //internalPhotoPickerState.bottomSheetState.show()
+                                        coroutineScope.launch {
+                                            pickImage.launch(PickVisualMediaRequest(
+                                                ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                        }
                                     }
                                 }
                             }) {
@@ -267,7 +330,12 @@ fun AddLogScreen(
                             IconButton(onClick = {
                                 // TODO: Step 2. Check & request for Camera permission before navigating to the camera screen.
                                 canAddPhoto {
-                                    navController.navigate(Screens.Camera.route)
+                                    when {
+                                        state.hasCameraAccess -> navController.navigate(Screens.Camera.route)
+                                        ActivityCompat.shouldShowRequestPermissionRationale(context as Activity,
+                                            CAMERA) -> showExplanationDialogForCameraPermission = true
+                                        else -> requestCameraPermission.launch(CAMERA)
+                                    }
                                 }
                             })
                             {

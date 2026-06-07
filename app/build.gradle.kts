@@ -67,6 +67,8 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.2.0-alpha02")
     implementation("androidx.camera:camera-lifecycle:1.2.0-alpha02")
     implementation("androidx.camera:camera-view:1.2.0-alpha02")
+    implementation("androidx.activity:activity-compose:1.5.0")
+    implementation("androidx.activity:activity-ktx:1.6.0-alpha05")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

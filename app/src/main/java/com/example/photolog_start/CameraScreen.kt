@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 
@@ -46,7 +47,7 @@ fun CameraScreen(
     navController: NavHostController,
     viewModel: CameraViewModel = viewModel(factory = CameraViewModelFactory())
 ) {
-    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val state = viewModel.cameraState
 
     val previewUseCase = remember { Preview.Builder().build() }
@@ -57,7 +58,9 @@ fun CameraScreen(
             cameraProvider.unbindAll()
             cameraProvider.bindToLifecycle(
                 lifecycleOwner,
-                CameraSelector.DEFAULT_BACK_CAMERA,
+                CameraSelector
+                    //.LENS_FACING_FRONT,
+                    .DEFAULT_BACK_CAMERA,
                 previewUseCase,
                 state.imageCapture
             )
