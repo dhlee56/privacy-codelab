@@ -17,6 +17,7 @@
 package com.example.photolog_start
 
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.Manifest.permission.CAMERA
 import android.app.Activity
 import android.app.DatePickerDialog
@@ -145,6 +146,7 @@ fun AddLogScreen(
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
             if (isGranted) {
                 viewModel.onPermissionChange(ACCESS_COARSE_LOCATION, isGranted)
+                viewModel.onPermissionChange(ACCESS_FINE_LOCATION, isGranted)
                 viewModel.fetchLocation()
             } else {
                 coroutineScope.launch {
@@ -287,11 +289,14 @@ fun AddLogScreen(
                         LocationPicker(state.place) {
                             when {
                                 state.hasLocationAccess -> viewModel.fetchLocation()
-                                ActivityCompat.shouldShowRequestPermissionRationale(
-                                    context as Activity,
-                                    ACCESS_COARSE_LOCATION) ->
+                                ActivityCompat.shouldShowRequestPermissionRationale(context as Activity,ACCESS_COARSE_LOCATION) ||
+                                        ActivityCompat.shouldShowRequestPermissionRationale(context as Activity,ACCESS_FINE_LOCATION)->
                                     showExplanationDialogForLocationPermission = true
-                                else -> requestLocationPermissions.launch(ACCESS_COARSE_LOCATION)
+                                else -> {
+                                    requestLocationPermissions.launch(ACCESS_COARSE_LOCATION)
+                                    //requestLocationPermissions.launch(ACCESS_FINE_LOCATION)
+                                }
+
                             }
                         }
                         // TODO: Step 9. Change location request to only request COARSE location.
@@ -309,14 +314,12 @@ fun AddLogScreen(
                             TextButton(onClick = {
                                 canAddPhoto {
                                     viewModel.loadLocalPickerPictures()
+                                    // TODO: Step 12. Replace the line below showing our internal
+                                    //  photo picking UI and launch the Android Photo Picker instead
+                                    //internalPhotoPickerState.bottomSheetState.show()
                                     coroutineScope.launch {
-                                        // TODO: Step 12. Replace the line below showing our internal
-                                        //  photo picking UI and launch the Android Photo Picker instead
-                                        //internalPhotoPickerState.bottomSheetState.show()
-                                        coroutineScope.launch {
-                                            pickImage.launch(PickVisualMediaRequest(
-                                                ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                        }
+                                        pickImage.launch(PickVisualMediaRequest(
+                                            ActivityResultContracts.PickVisualMedia.ImageOnly))
                                     }
                                 }
                             }) {
